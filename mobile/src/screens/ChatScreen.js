@@ -72,7 +72,7 @@ export default function ChatScreen({
   const [previewImageUri, setPreviewImageUri] = useState(null);
   const [previewImageMeta, setPreviewImageMeta] = useState(null);
   const [chatBgUri, setChatBgUri] = useState(null);
-  const [keyboardVisible, setKeyboardVisible] = useState(false);
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
   const [uploadingFile, setUploadingFile] = useState(false);
   const [partnerTyping, setPartnerTyping] = useState(false);
   const [connectionState, setConnectionState] = useState('connecting'); // 'connected' | 'connecting'
@@ -146,18 +146,19 @@ export default function ChatScreen({
     });
   }, [refreshData]);
 
-  // Keep latest messages visible when the soft keyboard opens on Android & iOS
+  // Track exact keyboard height so the input bar ALWAYS sits right above the keyboard on Android & iOS
   useEffect(() => {
     const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
     const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
-    const showSub = Keyboard.addListener(showEvent, () => {
-      setKeyboardVisible(true);
+    const showSub = Keyboard.addListener(showEvent, (e) => {
+      const h = e?.endCoordinates?.height || 0;
+      setKeyboardHeight(h);
       setTimeout(() => {
         flatListRef.current?.scrollToEnd({ animated: true });
-      }, 120);
+      }, 100);
     });
     const hideSub = Keyboard.addListener(hideEvent, () => {
-      setKeyboardVisible(false);
+      setKeyboardHeight(0);
     });
     return () => {
       showSub.remove();
@@ -728,7 +729,7 @@ export default function ChatScreen({
 
   return (
     <SafeAreaView
-      edges={keyboardVisible ? ['top'] : ['top', 'bottom']}
+      edges={keyboardHeight > 0 ? ['top'] : ['top', 'bottom']}
       style={[styles.safe, { backgroundColor: theme.headerBg }]}
     >
       {/* Header */}
@@ -831,9 +832,15 @@ export default function ChatScreen({
 
       {/* Main chat area */}
       <KeyboardAvoidingView
-        style={[styles.chatWrap, { backgroundColor: theme.bg }]}
-        behavior="padding"
-        keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 0}
+        style={[
+          styles.chatWrap,
+          {
+            backgroundColor: theme.bg,
+            paddingBottom: Platform.OS === 'android' ? keyboardHeight : 0,
+          },
+        ]}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        keyboardVerticalOffset={0}
       >
         <ImageBackground
           source={chatBgUri ? { uri: chatBgUri } : undefined}
