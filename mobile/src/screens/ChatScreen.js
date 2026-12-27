@@ -16,6 +16,7 @@ import {
   ImageBackground,
   ActivityIndicator,
   AppState,
+  Keyboard,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
@@ -71,6 +72,7 @@ export default function ChatScreen({
   const [previewImageUri, setPreviewImageUri] = useState(null);
   const [previewImageMeta, setPreviewImageMeta] = useState(null);
   const [chatBgUri, setChatBgUri] = useState(null);
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
   const [uploadingFile, setUploadingFile] = useState(false);
   const [partnerTyping, setPartnerTyping] = useState(false);
   const [connectionState, setConnectionState] = useState('connecting'); // 'connected' | 'connecting'
@@ -143,6 +145,25 @@ export default function ChatScreen({
       if (saved) setChatBgUri(saved);
     });
   }, [refreshData]);
+
+  // Keep latest messages visible when the soft keyboard opens on Android & iOS
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const showSub = Keyboard.addListener(showEvent, () => {
+      setKeyboardVisible(true);
+      setTimeout(() => {
+        flatListRef.current?.scrollToEnd({ animated: true });
+      }, 120);
+    });
+    const hideSub = Keyboard.addListener(hideEvent, () => {
+      setKeyboardVisible(false);
+    });
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
 
   // Connect Socket.IO
   useEffect(() => {
@@ -707,7 +728,7 @@ export default function ChatScreen({
 
   return (
     <SafeAreaView
-      edges={['top', 'bottom']}
+      edges={keyboardVisible ? ['top'] : ['top', 'bottom']}
       style={[styles.safe, { backgroundColor: theme.headerBg }]}
     >
       {/* Header */}
@@ -811,8 +832,8 @@ export default function ChatScreen({
       {/* Main chat area */}
       <KeyboardAvoidingView
         style={[styles.chatWrap, { backgroundColor: theme.bg }]}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        keyboardVerticalOffset={0}
+        behavior="padding"
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 0}
       >
         <ImageBackground
           source={chatBgUri ? { uri: chatBgUri } : undefined}
