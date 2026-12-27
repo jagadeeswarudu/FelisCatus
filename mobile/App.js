@@ -5,6 +5,7 @@ import {
   StyleSheet,
   useColorScheme,
   AppState,
+  BackHandler,
   Alert,
   Text,
   TextInput,
@@ -111,6 +112,25 @@ export default function App() {
       })
       .catch(() => {});
   }, [session?.token, session?.serverUrl]);
+
+  // Handle Android hardware back button & swipe-back gesture
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (settingUpPin) {
+        setSettingUpPin(false);
+        return true;
+      }
+      if (locked && pin) {
+        return false;
+      }
+      if (screen !== 'home') {
+        setScreen('home');
+        return true;
+      }
+      return false;
+    });
+    return () => sub.remove();
+  }, [screen, settingUpPin, locked, pin]);
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', (next) => {
