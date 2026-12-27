@@ -1,0 +1,48 @@
+{
+  "expo": {
+    "name": "Felis Catus",
+    "slug": "felis-catus",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#FAF4EE"
+    },
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.feliscatus.app"
+    },
+    "android": {
+      "package": "com.feliscatus.app",
+      "googleServicesFile": "./google-services.json",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#C96F53"
+      },
+      "softwareKeyboardLayoutMode": "resize",
+      "permissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
+      ]
+    },
+    "extra": {
+      "apiUrl": "https://felis-catus-backend.onrender.com",
+      "eas": {
+        "projectId": "76e447eb-1a09-41e5-b330-a7a6586bf9fd"
+      }
+    },
+    "plugins": [
+      "expo-asset",
+      "expo-font",
+      "expo-sharing",
+      "expo-audio",
+      "expo-notifications"
+    ]
+  }
+}
