@@ -18,7 +18,7 @@ import {
   AppState,
   Keyboard,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import * as Clipboard from 'expo-clipboard';
 import * as ImagePicker from 'expo-image-picker';
@@ -57,6 +57,7 @@ export default function ChatScreen({
   onBack,
   onUpdateRoomState,
 }) {
+  const insets = useSafeAreaInsets();
   const { token, secretKey, serverUrl } = session;
   const [room, setRoom] = useState(session.room);
   const [me, setMe] = useState(session.me);
@@ -790,7 +791,10 @@ export default function ChatScreen({
           styles.chatWrap,
           {
             backgroundColor: theme.bg,
-            paddingBottom: Platform.OS === 'android' ? keyboardHeight : 0,
+            paddingBottom:
+              Platform.OS === 'android' && keyboardHeight > 0
+                ? keyboardHeight + Math.max(insets.bottom, 28)
+                : 0,
           },
         ]}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
