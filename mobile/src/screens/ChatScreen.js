@@ -793,7 +793,7 @@ export default function ChatScreen({
             backgroundColor: theme.bg,
             paddingBottom:
               Platform.OS === 'android' && keyboardHeight > 0
-                ? keyboardHeight + Math.max(insets.bottom, 28)
+                ? Math.max(insets.bottom, 28)
                 : 0,
           },
         ]}
