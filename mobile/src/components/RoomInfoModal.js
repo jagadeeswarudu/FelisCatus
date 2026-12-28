@@ -139,7 +139,7 @@ export default function RoomInfoModal({
             <View style={[styles.e2eeBanner, { backgroundColor: theme.sageSoft }]}>
               <Ionicons name="shield-checkmark" size={18} color={theme.sage} />
               <Text style={[styles.e2eeText, { color: theme.text }]}>
-                Private 2-person chat. Messages are encrypted before leaving your device.
+               Private 2-person chat. Only you and the bot can access these messages. Messages are end-to-end encrypted.
               </Text>
             </View>
 
