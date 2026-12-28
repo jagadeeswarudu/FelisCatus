@@ -35,7 +35,6 @@ import RoomInfoModal from '../components/RoomInfoModal';
 import {
   REACTIONS,
   getMoodMeta,
-  formatLastSeen,
   formatDayLabel,
 } from '../constants/theme';
 import { api } from '../services/api';
@@ -74,14 +73,11 @@ export default function ChatScreen({
   const [chatBgUri, setChatBgUri] = useState(null);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
   const [uploadingFile, setUploadingFile] = useState(false);
-  const [partnerTyping, setPartnerTyping] = useState(false);
   const [connectionState, setConnectionState] = useState('connecting'); // 'connected' | 'connecting'
   const [nudgeBanner, setNudgeBanner] = useState(null);
 
   const socketRef = useRef(null);
   const flatListRef = useRef(null);
-  const typingTimerRef = useRef(null);
-  const isTypingSentRef = useRef(false);
   const bannerAnim = useRef(new Animated.Value(0)).current;
 
   const hydrateMessage = useCallback(
@@ -194,22 +190,8 @@ export default function ChatScreen({
 
     socket.on('partner:left', ({ memberId }) => {
       setPartner((prev) => (prev && prev.id === memberId ? null : prev));
-      setPartnerTyping(false);
       setRoom((prev) => (prev ? { ...prev, memberCount: 1, isFull: false } : prev));
       showToastBanner('Your partner logged out (slot is now open)');
-    });
-
-    socket.on('presence:update', ({ memberId, online, lastSeenAt }) => {
-      setPartner((prev) => {
-        if (!prev || prev.id !== memberId) return prev;
-        return { ...prev, online, lastSeenAt };
-      });
-    });
-
-    socket.on('typing:update', ({ memberId, isTyping }) => {
-      if (memberId !== me?.id) {
-        setPartnerTyping(Boolean(isTyping));
-      }
     });
 
     socket.on('mood:update', ({ memberId, mood }) => {
@@ -309,23 +291,8 @@ export default function ChatScreen({
     };
   }, [serverUrl, token, me?.id, partner?.displayName, hydrateMessage, refreshData, showToastBanner, onSessionDestroyed]);
 
-  // Typing debounce
   const handleChangeText = (text) => {
     setDraft(text);
-    const socket = socketRef.current;
-    if (!socket?.connected) return;
-
-    if (text.trim().length > 0 && !isTypingSentRef.current) {
-      isTypingSentRef.current = true;
-      socket.emit('typing:start');
-    }
-    if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
-    typingTimerRef.current = setTimeout(() => {
-      if (isTypingSentRef.current) {
-        isTypingSentRef.current = false;
-        socket.emit('typing:stop');
-      }
-    }, 1500);
   };
 
   const handleSend = async () => {
@@ -342,10 +309,6 @@ export default function ChatScreen({
 
     setDraft('');
     setReplyTo(null);
-    if (isTypingSentRef.current && socketRef.current) {
-      isTypingSentRef.current = false;
-      socketRef.current.emit('typing:stop');
-    }
 
     const optimistic = {
       id: clientId,
@@ -719,13 +682,9 @@ export default function ChatScreen({
   const partnerMood = partner ? getMoodMeta(partner.mood) : null;
   const myMood = getMoodMeta(me?.mood);
 
-  const statusText = partnerTyping
-    ? 'typing...'
-    : partner
-      ? partner.online
-        ? `Online • ${partnerMood.emoji} ${partnerMood.label}`
-        : formatLastSeen(partner.lastSeenAt)
-      : 'Waiting for your partner...';
+  const statusText = partner
+    ? `${partnerMood.emoji} ${partnerMood.label}`
+    : 'Waiting for your partner...';
 
   return (
     <SafeAreaView
@@ -749,7 +708,7 @@ export default function ChatScreen({
             imageUri={partner ? partner.avatarUrl : me?.avatarUrl}
             name={partner?.displayName || room?.name || 'F'}
             size={40}
-            online={partner ? partner.online : null}
+            online={null}
             onlineBorderColor={theme.headerBg}
             onlineColor={theme.sage}
           />
@@ -759,12 +718,7 @@ export default function ChatScreen({
             </Text>
             <Text
               numberOfLines={1}
-              style={[
-                styles.headerStatus,
-                {
-                  color: partnerTyping || partner?.online ? theme.sage : theme.textMuted,
-                },
-              ]}
+              style={[styles.headerStatus, { color: theme.textMuted }]}
             >
               {statusText}
             </Text>

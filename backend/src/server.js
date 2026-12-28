@@ -750,11 +750,7 @@ async function bootstrap() {
     onlineSocketsByMember.get(memberId).add(socket.id);
 
     const lastSeenAt = await store.touchMemberLastSeen(memberId);
-    io.to(roomId).emit('presence:update', {
-      memberId,
-      online: true,
-      lastSeenAt,
-    });
+    void lastSeenAt;
 
     socket.on('message:send', async (payload, ack) => {
       try {
@@ -864,13 +860,8 @@ async function bootstrap() {
       }
     });
 
-    socket.on('typing:start', () => {
-      socket.to(roomId).emit('typing:update', { memberId, isTyping: true });
-    });
-
-    socket.on('typing:stop', () => {
-      socket.to(roomId).emit('typing:update', { memberId, isTyping: false });
-    });
+    socket.on('typing:start', () => {});
+    socket.on('typing:stop', () => {});
 
     socket.on('mood:update', async (payload) => {
       try {
@@ -1021,15 +1012,9 @@ async function bootstrap() {
         set.delete(socket.id);
         if (set.size === 0) {
           onlineSocketsByMember.delete(memberId);
-          const seenAt = await store.touchMemberLastSeen(memberId);
-          io.to(roomId).emit('presence:update', {
-            memberId,
-            online: false,
-            lastSeenAt: seenAt,
-          });
+          await store.touchMemberLastSeen(memberId);
         }
       }
-      socket.to(roomId).emit('typing:update', { memberId, isTyping: false });
     });
   });
 
