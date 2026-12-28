@@ -72,7 +72,8 @@ export default function ChatScreen({
   const [previewImageUri, setPreviewImageUri] = useState(null);
   const [previewImageMeta, setPreviewImageMeta] = useState(null);
   const [chatBgUri, setChatBgUri] = useState(null);
-  const [keyboardHeight, setKeyboardHeight] = useState(0);
+  const [androidKeyboardPad, setAndroidKeyboardPad] = useState(0);
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
   const [uploadingFile, setUploadingFile] = useState(false);
   const [connectionState, setConnectionState] = useState('connecting'); // 'connected' | 'connecting'
   const [nudgeBanner, setNudgeBanner] = useState(null);
@@ -80,6 +81,8 @@ export default function ChatScreen({
   const socketRef = useRef(null);
   const flatListRef = useRef(null);
   const bannerAnim = useRef(new Animated.Value(0)).current;
+  const fullHeightRef = useRef(0);
+  const currentHeightRef = useRef(0);
 
   const hydrateMessage = useCallback(
     (raw) => {
@@ -143,25 +146,49 @@ export default function ChatScreen({
     });
   }, [refreshData]);
 
-  // Track exact keyboard height so the input bar ALWAYS sits right above the keyboard on Android & iOS
+  // Adaptive keyboard handling that works on BOTH Expo Go (resized window)
+  // AND standalone Android 15+ edge-to-edge APKs (non-resized window).
   useEffect(() => {
     const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
     const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    let measureTimer = null;
+
     const showSub = Keyboard.addListener(showEvent, (e) => {
-      const h = e?.endCoordinates?.height || 0;
-      setKeyboardHeight(h);
-      setTimeout(() => {
-        flatListRef.current?.scrollToEnd({ animated: true });
-      }, 100);
+      const kbHeight = e?.endCoordinates?.height || 0;
+      setKeyboardOpen(true);
+
+      if (Platform.OS === 'android') {
+        if (measureTimer) clearTimeout(measureTimer);
+        measureTimer = setTimeout(() => {
+          const baseH = fullHeightRef.current;
+          const currH = currentHeightRef.current;
+          const shrunkBy = baseH > 0 && currH > 0 ? Math.max(0, baseH - currH) : 0;
+          const missing = kbHeight - shrunkBy;
+          // If OS did not resize the window (standalone APK edge-to-edge), lift by `missing`.
+          // If OS already resized it (Expo Go), add only a tiny breathing gap above the toolbar.
+          const pad = missing > 40 ? missing : Math.max(insets.bottom, 10);
+          setAndroidKeyboardPad(pad);
+          flatListRef.current?.scrollToEnd({ animated: true });
+        }, 90);
+      } else {
+        setTimeout(() => {
+          flatListRef.current?.scrollToEnd({ animated: true });
+        }, 100);
+      }
     });
+
     const hideSub = Keyboard.addListener(hideEvent, () => {
-      setKeyboardHeight(0);
+      if (measureTimer) clearTimeout(measureTimer);
+      setKeyboardOpen(false);
+      setAndroidKeyboardPad(0);
     });
+
     return () => {
+      if (measureTimer) clearTimeout(measureTimer);
       showSub.remove();
       hideSub.remove();
     };
-  }, []);
+  }, [insets.bottom]);
 
   // Connect Socket.IO
   useEffect(() => {
@@ -689,8 +716,15 @@ export default function ChatScreen({
 
   return (
     <SafeAreaView
-      edges={keyboardHeight > 0 ? ['top'] : ['top', 'bottom']}
+      edges={keyboardOpen ? ['top'] : ['top', 'bottom']}
       style={[styles.safe, { backgroundColor: theme.headerBg }]}
+      onLayout={(e) => {
+        const h = e.nativeEvent.layout.height;
+        currentHeightRef.current = h;
+        if (!keyboardOpen && h > fullHeightRef.current) {
+          fullHeightRef.current = h;
+        }
+      }}
     >
       {/* Header */}
       <View style={[styles.header, { backgroundColor: theme.headerBg, borderBottomColor: theme.border }]}>
@@ -791,10 +825,7 @@ export default function ChatScreen({
           styles.chatWrap,
           {
             backgroundColor: theme.bg,
-            paddingBottom:
-              Platform.OS === 'android' && keyboardHeight > 0
-                ? Math.max(insets.bottom, 28)
-                : 0,
+            paddingBottom: Platform.OS === 'android' ? androidKeyboardPad : 0,
           },
         ]}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
